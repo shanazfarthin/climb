@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stick Climb Duel — Online Invite Mode</title>
+<style>
+  :root{
+    --sky1:#a8d8ff; --sky2:#eaf6ff; --ground:#6b8e23;
+    --rock:#586274; --rope:#c9a25f; --ui:#0f2040; --panel:#10335f; --soft:#2b4b7a; --ink:#eaf3ff;
+    --good:#36c36a; --bad:#ff5e7a; --accent:#ffd166; --primary:#7aa2ff;
+    --viewH: 540px; --trackH: 2000px;
+  }
+  html,body{height:100%}
+  body{
+    margin:0; font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    color:#0f2040; background: linear-gradient(180deg, var(--sky1), var(--sky2));
+  }
+  .wrap{ max-width: 1140px; margin: 0 auto; padding: 12px; }
+  header{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand h1{ margin:0; font-size:1.25rem; color:#0f2040; }
+  .panel{
+    background: linear-gradient(180deg, #0f2a55, #0d2245);
+    color: var(--ink);
+    border:2px solid #204a7e; border-radius: 12px; padding: 10px;
+    box-shadow: 0 8px 0 rgba(0,0,0,.15);
+  }
+  .row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .spacer{ flex:1; }
+  select, button, input, textarea{
+    background:#102a55; color:var(--ink); border:2px solid #204a7e; border-radius:10px; padding:6px 10px; font-family:inherit;
+  }
+  textarea{ width:100%; min-height:80px; resize:vertical; }
+  button{ cursor:pointer; box-shadow: 0 3px 0 rgba(0,0,0,.15); }
+  button.primary{ background: var(--primary); color:#0b0f2a; border-color:#2743c5; }
+  button.good{ background: var(--good); color:#04150a; border-color:#1c8a50; }
+  button.bad{ background: var(--bad); color:white; border-color:#a12844; }
+  .chip{ background:#0e2350; border:2px solid #204a7e; border-radius:999px; padding:6px 10px; display:inline-flex; align-items:center; gap:8px; color:var(--ink); }
+  .small{ font-size:.9rem; opacity:.9; }
+
+  /* Game area */
+  .game{
+    display:grid; grid-template-columns: 1.3fr .7fr; gap:12px;
+  }
+  .trackWrap{
+    height: var(--viewH);
+    border: 3px solid #274b7f; border-radius: 16px; overflow:hidden; position:relative;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0)) 0 0/100% 120px no-repeat,
+      linear-gradient(180deg, var(--sky1), var(--sky2));
+  }
+  .track{
+    position:absolute; left:0; right:0; bottom:0; height: var(--trackH);
+    transform: translateY(0); transition: transform .25s ease-out;
+  }
+  .mount{ position:absolute; inset:0; }
+  .mount svg{ position:absolute; left:0; right:0; margin:auto; }
+
+  .lanes{
+    position:absolute; inset:0; display:grid; gap:0; grid-template-columns: repeat(var(--lanes,2), 1fr);
+    padding: 0 60px;
+  }
+  .lane{ position:relative; }
+  .rope{
+    position:absolute; left:50%; transform: translateX(-50%); bottom:0; top:0; width:6px; background: repeating-linear-gradient(180deg, #b98a46 0 24px, #a67d3f 24px 48px);
+    border-radius: 4px; box-shadow: 0 0 0 2px #6f5631 inset;
+  }
+  .flag{ position:absolute; left:50%; transform: translateX(-50%); width: 80%; height:2px; background:#c9d5ff; opacity:.6; }
+  .flag .label{ position:absolute; left:calc(50% + 12px); top:-10px; color:#244; font-weight:700; font-size:.85rem; }
+  .finish{ position:absolute; left:10%; right:10%; height: 10px; background: repeating-linear-gradient(90deg, #fff 0 16px, #111 16px 32px); border:2px solid #222; border-radius:6px; }
+  .finishBanner{ position:absolute; left:50%; transform: translateX(-50%); top:-36px; background:#ffd166; color:#431; font-weight:900; padding:6px 10px; border:2px solid #b98a46; border-radius:8px; }
+
+  .stick{ position:absolute; left:50%; transform: translate(-50%, 0); bottom:0; width:70px; height:90px; }
+  .nameplate{ position:absolute; left:50%; transform: translateX(-50%); bottom:100%; margin-bottom:6px; background:#102a55; color:#eaf3ff; border:2px solid #204a7e; border-radius:999px; padding:2px 8px; font-size:.85rem; }
+  .avatar{ width:100%; height:100%; }
+
+  .hud{ display:grid; gap:10px; }
+  .board{ background:#0e2350; border:2px solid #204a7e; border-radius:12px; padding:10px; color:var(--ink); }
+  .scoreRow{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .bar{ height:10px; background:#1a3c70; border-radius:999px; overflow:hidden; border:2px solid #274b7f; }
+  .bar>span{ display:block; height:100%; width:0%; background:#7aa2ff; }
+
+  .qpanel{ background:#0e2350; border:2px solid #204a7e; border-radius:12px; padding:10px; color:var(--ink); }
+  .qrow{ display:flex; gap:10px; align-items:center; }
+  .prompt{ font-size:1.2rem; font-weight:800; }
+  .ans{ width:90px; text-align:center; font-size:1.2rem; }
+  .keypad{ display:grid; grid-template-columns: repeat(3, 56px); gap:6px; margin-top:8px; }
+  .key{ padding:10px; text-align:center; background:#102a55; border:2px solid #204a7e; border-radius:8px; cursor:pointer; }
+  .status{ font-weight:800; }
+
+  .overlay{ position:absolute; inset:0; background: rgba(0,0,0,.35); display:none; justify-content:center; align-items:center; }
+  .overlay .card{ background: #fff; color:#102; border-radius:12px; padding:16px; width: min(90%, 460px); text-align:center; border:3px solid #224; }
+  .winner{ font-size:1.6rem; font-weight:900; }
+  .confetti{ position:absolute; inset:0; pointer-events:none; }
+
+  /* Online panel layout */
+  .onlinePanel{ margin-top:8px; }
+  .cols{ display:grid; gap:8px; grid-template-columns: 1fr; }
+  @media (min-width: 820px){ .cols{ grid-template-columns: 1fr 1fr; } }
+
+  @media (max-width: 900px){
+    .game{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="48" fill="#0f2a55"/>
+        <path d="M30 70q20-26 40 0" stroke="#ffd166" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <rect x="44" y="15" width="12" height="22" rx="4" fill="#7aa2ff"/>
+      </svg>
+      <h1>Stick Climb Duel</h1>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <span class="chip">Mode:
+          <select id="mode">
+            <option value="practice">Practice (Solo)</option>
+            <option value="cpu" selected>Race vs CPU</option>
+            <option value="pvp">2‑Player Local</option>
+            <option value="online">Online (Invite)</option>
+          </select>
+        </span>
+        <span class="chip">Topic:
+          <select id="topic">
+            <option value="beginner" selected>Beginner (0–10 add)</option>
+            <option value="add20">Addition (0–20)</option>
+            <option value="sub10">Subtraction (0–10)</option>
+            <option value="mixed10">Mixed (0–10)</option>
+          </select>
+        </span>
+        <span class="chip">Level:
+          <select id="level">
+            <option value="easy" selected>Easy</option>
+            <option value="normal">Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+        </span>
+        <span class="chip">Course:
+          <select id="course">
+            <option value="short">Short</option>
+            <option value="standard" selected>Standard</option>
+            <option value="long">Long</option>
+          </select>
+        </span>
+        <button id="startBtn" class="primary">Start Race ▶</button>
+      </div>
+      <!-- Online connect panel -->
+      <div id="onlinePanel" class="onlinePanel" style="display:none;">
+        <div class="row">
+          <label class="chip">Your Name <input id="myName" value="Player" /></label>
+          <label class="chip">Role
+            <select id="roleSel">
+              <option value="host">Host</option>
+              <option value="guest">Guest</option>
+            </select>
+          </label>
+          <span class="chip">Link: <strong id="linkStatus">Not connected</strong></span>
+        </div>
+        <div class="cols">
+          <div id="hostBox" class="panel">
+            <strong>Host</strong>
+            <div class="row" style="margin-top:6px;">
+              <button id="makeInviteBtn">Create Invite</button>
+              <button id="copyInviteBtn">Copy</button>
+            </div>
+            <textarea id="inviteOut" placeholder="Invite Code (send to guest)"></textarea>
+            <div class="row" style="margin-top:6px;">
+              <input id="answerIn" placeholder="Paste Join Code (from guest)" style="flex:1;">
+              <button id="acceptAnswerBtn">Connect</button>
+            </div>
+            <div class="small">Step 1: Create Invite and send code to guest. Step 2: Paste guest’s Join Code and Connect.</div>
+          </div>
+          <div id="guestBox" class="panel" style="display:none;">
+            <strong>Guest</strong>
+            <textarea id="inviteIn" placeholder="Paste Host’s Invite Code here"></textarea>
+            <div class="row" style="margin-top:6px;">
+              <button id="genJoinBtn">Generate Join Code</button>
+              <button id="copyJoinBtn">Copy</button>
+            </div>
+            <textarea id="answerOut" placeholder="Join Code (send back to host)"></textarea>
+            <div class="small">Paste host’s invite above, click Generate, then send this Join Code to the host.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="game">
+    <section class="trackWrap" id="trackWrap">
+      <div class="track" id="track">
+        <!-- mountain art -->
+        <div class="mount">
+          <svg viewBox="0 0 600 2000" width="100%" height="100%" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="rockg" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="#7e8898"/>
+                <stop offset="100%" stop-color="#505a6a"/>
+              </linearGradient>
+            </defs>
+            <path d="M100,2000 L500,2000 L420,1600 L480,1200 L360,900 L420,600 L300,350 L360,200 L300,80 L280,0 L260,80 L240,200 L200,350 L140,600 L200,900 L120,1200 L180,1600 Z" fill="url(#rockg)" stroke="#2e3644" stroke-width="4" />
+            <path d="M260,0 L280,80 L300,120 L320,80 L300,0 Z" fill="#fff"/>
+          </svg>
+        </div>
+
+        <!-- lanes -->
+        <div class="lanes" id="lanes" style="--lanes:2">
+          <div class="lane" id="lane0">
+            <div class="rope"></div>
+            <div class="stick" id="stick0" style="bottom:0;">
+              <div class="nameplate" id="name0">You</div>
+              <svg class="avatar" viewBox="0 0 100 120" aria-hidden="true">
+                <circle cx="50" cy="22" r="12" fill="#111"/>
+                <line x1="50" y1="34" x2="50" y2="72" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="40" x2="30" y2="60" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="40" x2="70" y2="60" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="72" x2="30" y2="98" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="72" x2="70" y2="98" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="lane" id="lane1">
+            <div class="rope"></div>
+            <div class="stick" id="stick1" style="bottom:0;">
+              <div class="nameplate" id="name1">CPU</div>
+              <svg class="avatar" viewBox="0 0 100 120" aria-hidden="true">
+                <circle cx="50" cy="22" r="12" fill="#2a2a2a"/>
+                <line x1="50" y1="34" x2="50" y2="72" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="40" x2="30" y2="60" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="40" x2="70" y2="60" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="72" x2="30" y2="98" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+                <line x1="50" y1="72" x2="70" y2="98" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="finish" id="finish" style="bottom: calc(var(--trackH) - 12px);">
+            <div class="finishBanner">FINISH</div>
+          </div>
+        </div>
+
+        <div class="overlay" id="overlay">
+          <div class="card">
+            <div class="winner" id="winnerText">Winner!</div>
+            <div style="margin-top:10px;">
+              <button id="againBtn" class="good">Race Again</button>
+            </div>
+          </div>
+          <div class="confetti" id="confetti"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="hud">
+      <div class="board">
+        <div class="scoreRow">
+          <strong>Progress</strong>
+          <div class="spacer"></div>
+          <span>⏱️ Time: <strong id="time">0.0s</strong></span>
+        </div>
+        <div class="bar"><span id="prog0"></span></div>
+        <div class="bar" style="margin-top:6px;"><span id="prog1"></span></div>
+      </div>
+
+      <div id="questionArea">
+        <div class="qpanel" id="qpanelSolo">
+          <div class="qrow">
+            <div class="prompt" id="promptSolo"></div>
+            <input class="ans" id="ansSolo" inputmode="numeric" autocomplete="off" />
+            <button id="submitSolo" class="primary">Submit</button>
+          </div>
+          <div class="keypad" id="keypadSolo"></div>
+          <div class="status" id="statusSolo"></div>
+        </div>
+
+        <div class="qpanel" id="qpanelP1" style="display:none;">
+          <div><strong>Player 1</strong></div>
+          <div class="qrow">
+            <div class="prompt" id="promptP1"></div>
+            <input class="ans" id="ansP1" inputmode="numeric" autocomplete="off"/>
+            <button id="submitP1" class="primary">P1 Submit</button>
+          </div>
+          <div class="keypad" id="keypadP1"></div>
+          <div class="status" id="statusP1"></div>
+        </div>
+
+        <div class="qpanel" id="qpanelP2" style="display:none;">
+          <div><strong>Player 2</strong></div>
+          <div class="qrow">
+            <div class="prompt" id="promptP2"></div>
+            <input class="ans" id="ansP2" inputmode="numeric" autocomplete="off"/>
+            <button id="submitP2" class="primary">P2 Submit</button>
+          </div>
+          <div class="keypad" id="keypadP2"></div>
+          <div class="status" id="statusP2"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  // Elements
+  const el = {
+    mode: qs('#mode'), topic: qs('#topic'), level: qs('#level'), course: qs('#course'), startBtn: qs('#startBtn'),
+    track: qs('#track'), lanes: qs('#lanes'),
+    stick: [qs('#stick0'), qs('#stick1')], name: [qs('#name0'), qs('#name1')],
+    prog: [qs('#prog0'), qs('#prog1')], time: qs('#time'),
+    overlay: qs('#overlay'), winnerText: qs('#winnerText'), againBtn: qs('#againBtn'), confetti: qs('#confetti'),
+    finish: qs('#finish'),
+
+    qpanelSolo: qs('#qpanelSolo'), promptSolo: qs('#promptSolo'), ansSolo: qs('#ansSolo'), submitSolo: qs('#submitSolo'), keypadSolo: qs('#keypadSolo'), statusSolo: qs('#statusSolo'),
+    qpanelP1: qs('#qpanelP1'), promptP1: qs('#promptP1'), ansP1: qs('#ansP1'), submitP1: qs('#submitP1'), keypadP1: qs('#keypadP1'), statusP1: qs('#statusP1'),
+    qpanelP2: qs('#qpanelP2'), promptP2: qs('#promptP2'), ansP2: qs('#ansP2'), submitP2: qs('#submitP2'), keypadP2: qs('#keypadP2'), statusP2: qs('#statusP2'),
+
+    onlinePanel: qs('#onlinePanel'), roleSel: qs('#roleSel'),
+    myName: qs('#myName'), linkStatus: qs('#linkStatus'),
+    makeInviteBtn: qs('#makeInviteBtn'), copyInviteBtn: qs('#copyInviteBtn'), inviteOut: qs('#inviteOut'),
+    answerIn: qs('#answerIn'), acceptAnswerBtn: qs('#acceptAnswerBtn'),
+    inviteIn: qs('#inviteIn'), genJoinBtn: qs('#genJoinBtn'), answerOut: qs('#answerOut'), copyJoinBtn: qs('#copyJoinBtn'),
+    hostBox: qs('#hostBox'), guestBox: qs('#guestBox')
+  };
+
+  // State
+  const state = {
+    started: false,
+    startTime: 0,
+    timerId: null,
+    courseH: 2000,
+    step: 130,
+    penaltyFreeze: 1000,
+    players: [
+      { name: 'You', y:0, correct:0, wrong:0, frozenTill:0, q:null, isCPU:false },
+      { name: 'CPU', y:0, correct:0, wrong:0, frozenTill:0, q:null, isCPU:true }
+    ],
+    online: { enabled:false, isHost:true, connected:false, pc:null, dc:null, peerName:'Player', myName:'Player' }
+  };
+
+  // Keypads
+  setupKeypad(el.keypadSolo, el.ansSolo);
+  setupKeypad(el.keypadP1, el.ansP1);
+  setupKeypad(el.keypadP2, el.ansP2);
+
+  // UI events
+  el.startBtn.addEventListener('click', ()=> {
+    if (el.mode.value==='online'){
+      if (!state.online.connected){ alert('Not connected yet. Create/accept codes first.'); return; }
+      if (!state.online.isHost){ alert('Only the host can start the race.'); return; }
+      broadcast({ t:'start', topic: el.topic.value, level: el.level.value, course: el.course.value, step: state.step, penalty: state.penaltyFreeze, hostName: state.online.myName });
+      startRace({ online:true, hostStart:true });
+    } else {
+      startRace({ online:false });
+    }
+  });
+
+  el.submitSolo.addEventListener('click', ()=> submitAnswer(0, el.ansSolo.value));
+  el.submitP1.addEventListener('click', ()=> submitAnswer(0, el.ansP1.value));
+  el.submitP2.addEventListener('click', ()=> submitAnswer(1, el.ansP2.value));
+  el.againBtn.addEventListener('click', ()=> { hide(el.overlay); state.started=false; });
+
+  [el.ansSolo, el.ansP1, el.ansP2].forEach(inp=>{
+    inp.addEventListener('keydown', e=>{ if (e.key==='Enter') {
+      if (inp===el.ansSolo) submitAnswer(0, el.ansSolo.value);
+      if (inp===el.ansP1) submitAnswer(0, el.ansP1.value);
+      if (inp===el.ansP2) submitAnswer(1, el.ansP2.value);
+    }});
+  });
+
+  // Mode toggle
+  el.mode.addEventListener('change', ()=>{
+    const m = el.mode.value;
+    show(el.onlinePanel, m==='online');
+    if (m==='online'){
+      state.online.enabled = true;
+      state.players[1].isCPU = false;
+      el.name[0].textContent = 'You';
+      el.name[1].textContent = 'Them';
+    } else {
+      state.online.enabled = false;
+      if (m==='cpu'){ state.players[1].isCPU = true; el.name[1].textContent='CPU'; }
+      else if (m==='pvp'){ state.players[1].isCPU = false; el.name[1].textContent='Player 2'; }
+      else { el.name[1].textContent = ''; }
+    }
+  });
+
+  el.roleSel.addEventListener('change', ()=>{
+    const host = el.roleSel.value==='host';
+    state.online.isHost = host;
+    show(el.hostBox, host);
+    show(el.guestBox, !host);
+  });
+  el.myName.addEventListener('input', ()=>{ state.online.myName = el.myName.value.trim() || 'Player'; if (state.online.connected) broadcast({t:'hello', name: state.online.myName}); });
+
+  // Online buttons
+  el.makeInviteBtn.addEventListener('click', createInvite);
+  el.copyInviteBtn.addEventListener('click', ()=> copy(el.inviteOut.value));
+  el.acceptAnswerBtn.addEventListener('click', acceptAnswer);
+
+  el.genJoinBtn.addEventListener('click', generateJoin);
+  el.copyJoinBtn.addEventListener('click', ()=> copy(el.answerOut.value));
+
+  // Core race
+  function startRace(opts={}){
+    const mode = el.mode.value;
+    // course
+    const c = el.course.value;
+    state.courseH = c==='short'? 1400 : c==='long'? 2400 : 2000;
+    document.documentElement.style.setProperty('--trackH', state.courseH+'px');
+    // names
+    el.name[0].textContent = state.online.enabled ? (state.online.myName || 'You') : (mode==='pvp'?'Player 1': 'You');
+    el.name[1].textContent = state.online.enabled ? (state.online.peerName || 'Them') : (mode==='cpu'?'CPU' : (mode==='pvp'?'Player 2':''));
+    // panels
+    if (mode==='pvp'){
+      show(el.qpanelSolo,false); show(el.qpanelP1,true); show(el.qpanelP2,true);
+    } else {
+      show(el.qpanelSolo,true); show(el.qpanelP1,false); show(el.qpanelP2,false);
+    }
+    // reset players
+    state.players = [
+      { name: el.name[0].textContent || 'P1', y:0, correct:0, wrong:0, frozenTill:0, q:null, isCPU:false },
+      { name: el.name[1].textContent || 'P2', y:0, correct:0, wrong:0, frozenTill:0, q:null, isCPU: (mode==='cpu') && !state.online.enabled }
+    ];
+    [0,1].forEach(i=> updatePosition(i));
+    // flags & finish
+    buildFlags();
+    el.finish.style.bottom = (state.courseH - 12) + 'px';
+
+    // questions
+    nextQuestion(0);
+    if (mode==='pvp') nextQuestion(1);
+    if (mode==='cpu' && !state.online.enabled) scheduleCPU();
+
+    // timer
+    state.startTime = performance.now();
+    if (state.timerId) cancelAnimationFrame(state.timerId);
+    tick();
+    hide(el.overlay);
+    state.started = true;
+    setStatus('', '');
+  }
+
+  function tick(){
+    const t = (performance.now() - state.startTime)/1000;
+    el.time.textContent = t.toFixed(1)+'s';
+    const maxY = state.courseH - 100;
+    el.prog[0].style.width = Math.min(100, (state.players[0].y/maxY)*100) + '%';
+    el.prog[1].style.width = Math.min(100, (state.players[1].y/maxY)*100) + '%';
+    updateCamera();
+    state.timerId = requestAnimationFrame(tick);
+  }
+
+  function nextQuestion(idx){
+    const p = state.players[idx];
+    p.q = makeQuestion(el.topic.value);
+    const mode = el.mode.value;
+    if (mode==='pvp'){
+      if (idx===0){ el.promptP1.textContent = p.q.text; el.ansP1.value = ''; el.ansP1.focus(); }
+      else { el.promptP2.textContent = p.q.text; el.ansP2.value = ''; el.ansP2.focus(); }
+    } else {
+      if (idx===0){ el.promptSolo.textContent = p.q.text; el.ansSolo.value = ''; el.ansSolo.focus(); }
+    }
+  }
+
+  function submitAnswer(idx, raw){
+    if (!state.started) return;
+    const p = state.players[idx];
+    const now = performance.now();
+    if (p.frozenTill && now < p.frozenTill) return;
+
+    const val = parseInt((raw||'').trim(),10);
+    const correct = (val === p.q.ans);
+
+    if (correct){
+      p.correct++;
+      climb(idx);
+      ding();
+      setStatus(idx===0? 'Solo':'P'+(idx+1), '✅ Correct');
+      // next Q
+      nextQuestion(idx);
+    } else {
+      p.wrong++;
+      p.frozenTill = now + state.penaltyFreeze;
+      buzz();
+      setStatus(idx===0? 'Solo':'P'+(idx+1), '❌ Try again');
+    }
+  }
+
+  function climb(idx){
+    const p = state.players[idx];
+    const finishY = state.courseH - 120;
+    p.y = Math.min(finishY, p.y + state.step);
+    updatePosition(idx);
+    updateCamera();
+    // broadcast my progress if online and local player
+    if (state.online.enabled && idx===0 && state.online.connected){
+      broadcast({ t:'prog', y: p.y });
+    }
+    if (p.y >= finishY){
+      endRace(idx);
+      if (state.online.enabled && state.online.connected){
+        broadcast({ t:'end', winner: state.online.myName || 'You' });
+      }
+    }
+  }
+
+  function updatePosition(idx){ el.stick[idx].style.bottom = state.players[idx].y + 'px'; }
+
+  function updateCamera(){
+    const viewH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--viewH')) || 540;
+    const leaderY = Math.max(state.players[0].y, state.players[1].y);
+    let offset = Math.max(0, leaderY - viewH*0.45);
+    offset = Math.min(offset, state.courseH - viewH + 20);
+    el.track.style.transform = `translateY(${-offset}px)`;
+  }
+
+  function setStatus(tag, text){
+    if (el.mode.value==='pvp'){
+      if (tag==='P1') el.statusP1.textContent = text;
+      else if (tag==='P2') el.statusP2.textContent = text;
+      else { el.statusP1.textContent=''; el.statusP2.textContent=''; }
+    } else {
+      el.statusSolo.textContent = text;
+    }
+  }
+
+  function endRace(winnerIdx){
+    if (!state.started) return;
+    state.started = false;
+    cancelAnimationFrame(state.timerId);
+    const name = state.players[winnerIdx].name || ('Player ' + (winnerIdx+1));
+    el.winnerText.textContent = '🏁 Winner: ' + name + '!';
+    show(el.overlay, true);
+    confettiBurst();
+  }
+
+  // Bot
+  function scheduleCPU(){
+    if (el.mode.value!=='cpu' || state.online.enabled) return;
+    const botIdx = 1;
+    state.players[botIdx].q = makeQuestion(el.topic.value);
+    const L = el.level.value;
+    const mean = L==='easy'? 2000 : L==='normal'? 1400 : 1000;
+    const jitter = 600;
+    const delay = Math.max(500, mean + (Math.random()*2-1)*jitter);
+    const accuracy = L==='easy'? 0.92 : L==='normal'? 0.82 : 0.7;
+    setTimeout(()=>{
+      if (!state.started) return;
+      const correct = Math.random() < accuracy;
+      if (correct){ climb(botIdx); ding(); }
+      else { state.players[botIdx].frozenTill = performance.now() + state.penaltyFreeze; buzz(); }
+      scheduleCPU();
+    }, delay);
+  }
+
+  // Questions
+  function makeQuestion(topic){
+    const r = (a,b)=> Math.floor(Math.random()*(b-a+1))+a;
+    if (topic==='beginner'){ const a=r(0,10), b=r(0,10); return {text:`${a} + ${b} = ?`, ans:a+b}; }
+    if (topic==='add20'){ const a=r(0,20), b=r(0,20); return {text:`${a} + ${b} = ?`, ans:a+b}; }
+    if (topic==='sub10'){ const a=r(0,10), b=r(0,10); const big=Math.max(a,b), small=Math.min(a,b); return {text:`${big} − ${small} = ?`, ans:big-small}; }
+    if (topic==='mixed10'){
+      if (Math.random()<0.5){ const a=r(0,10), b=r(0,10); return {text:`${a} + ${b} = ?`, ans:a+b}; }
+      else { const a=r(0,10), b=r(0,10); const big=Math.max(a,b), small=Math.min(a,b); return {text:`${big} − ${small} = ?`, ans:big-small}; }
+    }
+    const a=r(0,10), b=r(0,10); return {text:`${a} + ${b} = ?`, ans:a+b};
+  }
+
+  // Flags
+  function buildFlags(){
+    // clear old
+    [...el.track.querySelectorAll('.flag')].forEach(n=> n.remove());
+    const step = 200;
+    for (let y=step; y<state.courseH; y+=step){
+      const f = document.createElement('div'); f.className='flag'; f.style.bottom = y+'px';
+      const lab = document.createElement('div'); lab.className='label'; lab.textContent = `${Math.round((y/state.courseH)*100)}%`;
+      f.appendChild(lab); el.track.appendChild(f);
+    }
+  }
+
+  // Keypad
+  function setupKeypad(container, input){
+    container.innerHTML = '';
+    const keys = ['1','2','3','4','5','6','7','8','9','0','⌫','⏎'];
+    keys.forEach(k=>{
+      const d = document.createElement('div'); d.className='key'; d.textContent = k; container.appendChild(d);
+      d.addEventListener('click', ()=>{
+        if (k==='⌫'){ input.value = input.value.slice(0,-1); }
+        else if (k==='⏎'){ input.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'})); }
+        else { input.value += k; }
+        input.focus();
+      });
+    });
+  }
+
+  // Sounds
+  function buzz(){ tone(200, .08); setTimeout(()=>tone(160,.08), 90); }
+  function ding(){ tone(880,.1); setTimeout(()=>tone(1320,.12), 120); }
+  function tone(freq, dur=0.15){
+    try{
+      const ctx = new (window.AudioContext||window.webkitAudioContext)();
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type='sine'; o.frequency.value=freq; o.connect(g); g.connect(ctx.destination); g.gain.value = 0.06;
+      o.start(); setTimeout(()=>{ o.stop(); ctx.close(); }, dur*1000);
+    }catch(e){}
+  }
+
+  // Confetti
+  function confettiBurst(){
+    const c = el.confetti;
+    for (let i=0;i<16;i++){
+      const s = document.createElement('div'); s.style.position='absolute';
+      const x = (Math.random()*100|0)+'%'; const y = (Math.random()*60|0)+'%';
+      s.style.left = x; s.style.top = y; s.style.pointerEvents='none';
+      s.style.animation = 'cb 900ms ease-out forwards';
+      s.innerHTML = `<svg viewBox="0 0 100 100" width="18" height="18"><polygon points="50,5 62,35 95,38 70,58 78,90 50,73 22,90 30,58 5,38 38,35" fill="#ffd166" stroke="#f59f00" stroke-width="2"/></svg>`;
+      c.appendChild(s); setTimeout(()=> s.remove(), 1000);
+    }
+  }
+  const style = document.createElement('style');
+  style.textContent = `@keyframes cb{ 0%{opacity:0; transform:translateY(-10px) scale(.6) rotate(0)} 30%{opacity:1} 100%{opacity:0; transform: translateY(-120px) scale(1.2) rotate(1turn)} }`;
+  document.head.appendChild(style);
+
+  // Online P2P (WebRTC)
+  const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+  function createPC(){
+    const pc = new RTCPeerConnection(rtcConfig);
+    pc.onconnectionstatechange = ()=> updateLinkStatus();
+    pc.oniceconnectionstatechange = ()=> updateLinkStatus();
+    return pc;
+  }
+
+  function updateLinkStatus(){
+    const pc = state.online.pc;
+    if (!pc){ el.linkStatus.textContent = 'Not connected'; return; }
+    el.linkStatus.textContent = state.online.connected ? 'Connected' : ('Connecting… ('+ (pc.iceConnectionState||'') +')');
+  }
+
+  function b64(obj){ return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
+  function unb64(txt){ return JSON.parse(decodeURIComponent(escape(atob(txt)))); }
+
+  async function waitIce(pc){
+    if (pc.iceGatheringState === 'complete') return;
+    await new Promise(resolve=>{
+      pc.addEventListener('icegatheringstatechange', ()=> {
+        if (pc.iceGatheringState === 'complete') resolve();
+      });
+    });
+  }
+
+  function setupDC(dc){
+    state.online.dc = dc;
+    dc.onopen = ()=>{
+      state.online.connected = true;
+      updateLinkStatus();
+      // greet with name
+      send({ t:'hello', name: state.online.myName });
+    };
+    dc.onmessage = (e)=> handleMsg(e.data);
+    dc.onclose = ()=>{ state.online.connected=false; updateLinkStatus(); };
+  }
+
+  function send(obj){ try{ state.online.dc && state.online.dc.readyState==='open' && state.online.dc.send(JSON.stringify(obj)); }catch(e){} }
+  function broadcast(obj){ send(obj); }
+
+  async function createInvite(){
+    state.online.isHost = true;
+    state.online.pc = createPC();
+    const pc = state.online.pc;
+    const dc = pc.createDataChannel('race');
+    setupDC(dc);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIce(pc);
+    el.inviteOut.value = b64(pc.localDescription);
+    el.linkStatus.textContent = 'Invite ready (waiting for join code)';
+  }
+
+  async function acceptAnswer(){
+    try{
+      const ans = unb64(el.answerIn.value.trim());
+      await state.online.pc.setRemoteDescription(ans);
+      el.linkStatus.textContent = 'Connecting…';
+    }catch(e){
+      alert('Invalid Join Code'); console.error(e);
+    }
+  }
+
+  async function generateJoin(){
+    try{
+      state.online.isHost = false;
+      state.online.pc = createPC();
+      const pc = state.online.pc;
+      pc.ondatachannel = (ev)=> setupDC(ev.channel);
+      const offer = unb64(el.inviteIn.value.trim());
+      await pc.setRemoteDescription(offer);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await waitIce(pc);
+      el.answerOut.value = b64(pc.localDescription);
+      el.linkStatus.textContent = 'Send Join Code to host';
+    }catch(e){
+      alert('Invalid Invite Code'); console.error(e);
+    }
+  }
+
+  function handleMsg(raw){
+    let msg;
+    try{ msg = JSON.parse(raw); }catch{ return; }
+    if (msg.t==='hello'){
+      state.online.peerName = msg.name || 'Them';
+      el.name[1].textContent = state.online.peerName;
+    }
+    if (msg.t==='start'){
+      // apply host settings
+      el.topic.value = msg.topic;
+      el.level.value = msg.level;
+      el.course.value = msg.course;
+      state.step = msg.step || state.step;
+      state.penaltyFreeze = msg.penalty || state.penaltyFreeze;
+      state.online.peerName = msg.hostName || 'Host';
+      el.name[1].textContent = state.online.peerName;
+      // my display name already set
+      startRace({ online:true });
+    }
+    if (msg.t==='prog'){
+      state.players[1].y = Math.min(state.courseH-120, msg.y|0);
+      updatePosition(1);
+    }
+    if (msg.t==='end'){
+      // remote declared winner
+      if (state.started){
+        state.players[1].name = state.online.peerName || 'Them';
+        endRace(1);
+      }
+    }
+  }
+
+  // Helpers
+  function qs(sel, root=document){ return root.querySelector(sel); }
+  function show(node, on=true){ if (!node) return; node.style.display = on ? '' : 'none'; }
+  function hide(node){ if (!node) return; node.style.display='none'; }
+  function copy(text){ navigator.clipboard.writeText(text||''); }
+
+  // Init defaults
+  updateLinkStatus();
+  // Auto show online panel if selected
+  show(el.onlinePanel, el.mode.value==='online');
+
+  // Auto start a default solo race once to show UI (optional)
+  // startRace();
+})();
+</script>
+</body>
+</html>
